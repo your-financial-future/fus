@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>محاكاة سونار بالكاميرا</title>
+<style>
+body { background:#111; color:white; font-family:sans-serif; text-align:center; padding:20px; }
+#video { width:1px; height:1px; opacity:0; position:absolute; }
+#canvas { width:320px; border:2px solid #0f0; border-radius:10px; }
+button { margin-top:20px; padding:10px 20px; background:#0f0; border:none; color:#000; font-size:16px; cursor:pointer; border-radius:7px; }
+</style>
+</head>
+<body>
+<h2>محاكاة شكل السونار (للشكل فقط)</h2>
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+<br/>
+<button onclick="startUltrasound()">تشغيل السونار</button>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+async function startUltrasound() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video:true });
+        video.srcObject = stream;
+
+        // ننتظر الفيديو يشتغل قبل رسم أي شيء
+        video.onloadedmetadata = () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            render();
+        };
+    } catch(e) {
+        alert("تعذر الوصول للكاميرا: " + e.message);
+    }
+}
+
+let lineOffset = 0;
+function render() {
+    if(video.videoWidth === 0) {
+        requestAnimationFrame(render);
+        return;
+    }
+
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+
+    let frame = ctx.getImageData(0,0,canvas.width,canvas.height);
+    let data = frame.data;
+
+    for(let i=0;i<data.length;i+=4){
+        let avg = (data[i]+data[i+1]+data[i+2])/3;
+        let noise = (Math.random()-0.5)*50;
+        avg += noise;
+        avg = Math.max(0, Math.min(255, avg));
+        data[i]=data[i+1]=data[i+2]=avg;
+    }
+
+    ctx.putImageData(frame,0,0);
+
+    // خطوط السونار
+    lineOffset = (lineOffset+2)%canvas.height;
+    ctx.strokeStyle='rgba(180,255,180,0.05)';
+    ctx.lineWidth=2;
+    for(let y=-lineOffset;y<canvas.height;y+=15){
+        ctx.beginPath();
+        ctx.moveTo(0,y);
+        ctx.lineTo(canvas.width,y);
+        ctx.stroke();
+    }
+
+    requestAnimationFrame(render);
+}
+</script>
+</body>
+</html>
